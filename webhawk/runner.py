@@ -57,7 +57,7 @@ def run_scan(
     on_update: Callable[[ScanResult], None] = lambda result: None,
 ) -> ScanResult:
     result = ScanResult(target, _now(), active, client.dry_run)
-    ctx = Context(client, target)
+    ctx = Context(client, target, explore=active)
     stop_reason = ""
     seen: set[str] = set()
 

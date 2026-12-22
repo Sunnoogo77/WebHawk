@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import ClassVar
 
 from webhawk.client import Client, RequestFailed, Response
+from webhawk.crawler import crawl
 from webhawk.finding import Confidence, Finding, Severity
 from webhawk.scope import OutOfScope
 from webhawk.surface import InjectionPoint, injection_points
@@ -25,8 +26,12 @@ class NotApplicable(Exception):
 class Context:
     client: Client
     target: str
+    # Explorer le site envoie des lectures supplémentaires : seulement en mode actif.
+    explore: bool = False
+    max_pages: int = 40
     failures: list[str] = field(default_factory=list)
     _page: Response | None = None
+    _points: list[InjectionPoint] | None = None
 
     def page(self) -> Response:
         """Page de départ, demandée une seule fois pour tous les modules."""
@@ -40,10 +45,18 @@ class Context:
         return self._page
 
     def points(self) -> list[InjectionPoint]:
-        points = injection_points(self.page(), self.client)
-        if not points:
-            raise NotApplicable("aucun paramètre testable sur la page de départ")
-        return points
+        """Points d'entrée découverts sur tout le site (exploré une seule fois)."""
+        if self._points is None:
+            start_points = injection_points(self.page(), self.client)
+            merged = {(p.method, p.url, p.parameter): p for p in start_points}
+            if self.explore:
+                for point in crawl(self.client, self.target, max_pages=self.max_pages).points:
+                    merged.setdefault((point.method, point.url, point.parameter), point)
+            self._points = list(merged.values())
+        if not self._points:
+            where = "sur le site exploré" if self.explore else "sur la page de départ"
+            raise NotApplicable(f"aucun paramètre testable {where}")
+        return self._points
 
     def attempt(self, action, *args, **kwargs) -> Response | None:
         """Requête dont l'échec est compté au rapport sans arrêter le module."""
