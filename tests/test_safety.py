@@ -113,7 +113,9 @@ def test_passive_mode_only_reads_the_start_page(serve, scan):
     result = scan(server, *MODULES, active=False)
     assert [r.raw for r in server.requests] == ["/"]
     active = {m.name for m in MODULES if m.active}
-    assert {m.name for m in result.modules if m.status == "not_tested"} == active
+    blocked = {m.name for m in result.modules if "--active" in m.detail}
+    assert blocked == active
+    assert all(m.status == "not_tested" for m in result.modules if m.name in active)
 
 
 def test_scan_never_leaves_scope(serve, scan):
