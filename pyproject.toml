@@ -16,7 +16,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.15"]
+dev = ["pytest>=8", "ruff>=0.15", "reportlab>=4"]
+pdf = ["reportlab>=4"]
 
 [project.scripts]
 webhawk = "webhawk.cli:main"
