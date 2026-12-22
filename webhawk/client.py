@@ -20,6 +20,7 @@ import requests
 import urllib3
 
 from webhawk import USER_AGENT
+from webhawk.auth import Account
 from webhawk.redact import redact_text, redact_url
 from webhawk.scope import OutOfScope, Scope
 
@@ -100,6 +101,7 @@ class Client:
         dry_run: bool = False,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        accounts: tuple[Account, ...] | list[Account] = (),
     ) -> None:
         self.scope = scope
         self.log = log or RequestLog()
@@ -110,12 +112,29 @@ class Client:
         self.used = 0
         self._clock, self._sleep = clock, sleep
         self._next_slot = 0.0
-        self._session = requests.Session()
-        self._session.headers["User-Agent"] = USER_AGENT
-        # Sans ceci, requests enverrait à la cible les identifiants du fichier ~/.netrc.
-        self._session.auth = lambda request: request
+        # Le premier compte est l'identité par défaut ; sans compte, le scan est anonyme.
+        self.accounts = tuple(accounts)
+        # Une session par identité : les cookies reçus par un compte ne passent jamais à un autre.
+        self._sessions: dict[str, requests.Session] = {}
+        self._session = self._session_for(self.accounts[0] if self.accounts else None)
         if not verify_tls:
             urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+    def _session_for(self, account: Account | None) -> requests.Session:
+        key = account.name if account else ""
+        if key not in self._sessions:
+            session = requests.Session()
+            session.headers["User-Agent"] = USER_AGENT
+            # Sans ceci, requests enverrait à la cible les identifiants du fichier ~/.netrc.
+            session.auth = lambda request: request
+            if account:
+                session.headers.update(dict(account.headers))
+                # Dans le pot de cookies, pas dans un en-tête : les cookies que le serveur
+                # renvoie ensuite (session prolongée) s'y ajoutent au lieu d'être ignorés.
+                for name, value in account.cookies:
+                    session.cookies.set(name, value)
+            self._sessions[key] = session
+        return self._sessions[key]
 
     def get(self, url: str, **kwargs) -> Response:
         return self.request("GET", url, **kwargs)
@@ -127,10 +146,14 @@ class Client:
         *,
         data: list[tuple[str, str]] | None = None,
         follow: bool = True,
+        headers: Mapping[str, str] | None = None,
+        account: Account | None | object = ...,
     ) -> Response:
+        """`account` : un compte, None pour une requête anonyme, rien pour l'identité par défaut."""
         method = method.upper()
+        session = self._session if account is ... else self._session_for(account)
         for _ in range(MAX_REDIRECTS + 1):
-            response = self._send(method, url, data)
+            response = self._send(method, url, data, session, headers)
             location = response.headers.get("Location")
             if not follow or not location or response.status not in (301, 302, 303, 307, 308):
                 return response
@@ -168,16 +191,26 @@ class Client:
         return opened
 
     def close(self) -> None:
-        self._session.close()
+        for session in self._sessions.values():
+            session.close()
         self.log.close()
 
-    def _send(self, method: str, url: str, data: list[tuple[str, str]] | None) -> Response:
+    def _send(
+        self,
+        method: str,
+        url: str,
+        data: list[tuple[str, str]] | None,
+        session: requests.Session,
+        headers: Mapping[str, str] | None = None,
+    ) -> Response:
         if method not in READ_METHODS and not (method == "POST" and self.allow_forms):
             self._log("blocked_method", method, url)
             raise MethodNotAllowed(f"{method} refusé sans --allow-forms")
         # On valide l'URL telle que requests l'enverra réellement, pas sa version brute.
         try:
-            prepared = self._session.prepare_request(requests.Request(method, url, data=data))
+            prepared = session.prepare_request(
+                requests.Request(method, url, data=data, headers=dict(headers or {}))
+            )
         except (requests.RequestException, ValueError) as exc:
             self._log("blocked_scope", method, url, reason="URL invalide")
             raise OutOfScope(f"URL invalide : {exc}") from exc
@@ -195,10 +228,10 @@ class Client:
 
         start = self._clock()
         try:
-            settings = self._session.merge_environment_settings(
+            settings = session.merge_environment_settings(
                 prepared.url, {}, True, self.verify_tls, None
             )
-            with self._session.send(
+            with session.send(
                 prepared,
                 timeout=self.scope.limits.timeout_seconds,
                 allow_redirects=False,

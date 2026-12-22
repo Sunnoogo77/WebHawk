@@ -139,3 +139,17 @@ def scan():
     yield go
     for client in clients:
         client.close()
+
+
+@pytest.fixture
+def scope_file(tmp_path):
+    def write(port):
+        path = tmp_path / "scope.toml"
+        path.write_text(
+            '[authorization]\nreference = "C-1"\nauthorized_by = "Alice"\n'
+            "valid_until = 9999-01-01\naccept_responsibility = true\n"
+            f'[scope]\ndomains = ["127.0.0.1:{port}"]\n[limits]\nrequests_per_second = 50\n'
+        )
+        return str(path)
+
+    return write

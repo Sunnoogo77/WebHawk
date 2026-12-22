@@ -38,6 +38,8 @@ def build_report(result: ScanResult, client: Client) -> dict:
             "finished": result.finished.isoformat() if result.finished else None,
             "mode": "active" if result.active else "passive",
             "forms_allowed": client.allow_forms,
+            # Noms seulement : les cookies et en-têtes des comptes ne sont jamais écrits.
+            "accounts": [account.name for account in client.accounts],
             "tls_verified": client.verify_tls,
             "dry_run": result.dry_run,
             "incomplete": result.incomplete or result.finished is None,
