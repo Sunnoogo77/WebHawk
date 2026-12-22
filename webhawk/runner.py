@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from webhawk.ai import AiTarget
 from webhawk.client import BudgetExhausted, Client, RequestFailed
 from webhawk.finding import Finding
 from webhawk.plugin import Context, Module, NotApplicable
@@ -57,10 +58,11 @@ def run_scan(
     on_update: Callable[[ScanResult], None] = lambda result: None,
     done: dict[str, ModuleResult] | None = None,
     previous: Iterable[Finding] = (),
+    ai: AiTarget | None = None,
 ) -> ScanResult:
     """`done` et `previous` viennent d'un rapport interrompu : ces modules ne sont pas relancés."""
     result = ScanResult(target, _now(), active, client.dry_run)
-    ctx = Context(client, target, explore=active)
+    ctx = Context(client, target, explore=active, ai=ai)
     stop_reason = ""
     seen: set[str] = set()
     done = done or {}
@@ -90,7 +92,10 @@ def run_scan(
                     result.findings.append(finding)
             if ctx.failures:
                 outcome.status = Status.PARTIAL
-                outcome.detail = f"{len(ctx.failures)} requête(s) sans réponse exploitable"
+                outcome.detail = (
+                    f"{len(ctx.failures)} requête(s) sans réponse exploitable, dont : "
+                    + redact_text(ctx.failures[0])[:150]
+                )
             elif client.dry_run:
                 outcome.status, outcome.detail = Status.NOT_TESTED, "simulation"
         except NotApplicable as exc:

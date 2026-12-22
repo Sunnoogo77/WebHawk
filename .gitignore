@@ -174,4 +174,5 @@ cython_debug/
 /reports/
 scope*.toml
 auth*.toml
+ai*.toml
 *.requests.jsonl
