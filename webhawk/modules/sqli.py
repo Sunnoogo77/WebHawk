@@ -7,7 +7,9 @@ ERRORS = re.compile(
     r"|Unclosed quotation mark after|Incorrect syntax near|ORA-\d{5}|quoted string not properly"
     r"|PG::SyntaxError|unterminated quoted string at or near|PSQLException"
     r"|SQLITE_ERROR|sqlite3\.OperationalError|near \"[^\"]*\": syntax error"
-    r"|SQLSTATE\[\w+\]|unrecognized token: \"",
+    r"|SQLSTATE\[\w+\]|unrecognized token: \""
+    # HSQLDB (Java) : chaîne non terminée.
+    r"|malformed (?:binary |bit )?string: |org\.hsqldb\.HsqlException",
     re.IGNORECASE,
 )
 # Uniquement des guillemets. « OR 1=1 » est exclu : dans un UPDATE ou un DELETE,

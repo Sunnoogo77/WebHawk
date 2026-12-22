@@ -226,3 +226,26 @@ def test_rce_needs_two_correct_calculations(serve, scan):
         return _shell(request) if calls["n"] <= 2 else "ok"
 
     assert scan(serve(app(answer, "/go?cmd=a")), Rce).findings == []
+
+
+def test_form_sends_the_clicked_button_but_never_injects_it():
+    from webhawk.client import Response
+    from webhawk.surface import parse_forms
+
+    html = (
+        '<form method="post" action="/x"><input name="ip">'
+        '<input type="submit" name="Submit" value="Go"><button name="other">b</button></form>'
+    )
+    page = Response("http://a.test/", 200, {"Content-Type": "text/html"}, html)
+    (form,) = parse_forms(page)
+    assert form.fields == (("ip", ""), ("Submit", "Go"))
+    assert form.hidden == {"Submit"}
+
+
+def test_sqli_recognises_hsqldb_errors(serve, scan):
+    def answer(request):
+        broken = request.value("q").count("'") % 2
+        return '{"output": "malformed string: \'"}' if broken else '{"output": ""}'
+
+    (found,) = scan(serve(app(answer)), Sqli).findings
+    assert found.rule == "error-based"
