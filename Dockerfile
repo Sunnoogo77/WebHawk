@@ -1,11 +1,13 @@
-FROM python:3.10-slim
-
-RUN apt update && apt install -y curl wget nano vim nmap
-
-RUN pip install requests beautifulsoup4
+FROM python:3.13-slim
 
 WORKDIR /app
+COPY pyproject.toml README.md LICENSE ./
+COPY webhawk ./webhawk
+RUN pip install --no-cache-dir . \
+    && useradd --create-home --uid 1000 webhawk
 
-COPY . /app
-
-CMD ["python"]
+# Le fichier de périmètre et les rapports vivent dans /work, monté depuis votre machine.
+USER webhawk
+WORKDIR /work
+ENTRYPOINT ["webhawk"]
+CMD ["--help"]

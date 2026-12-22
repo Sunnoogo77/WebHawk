@@ -1,7 +1,7 @@
 # Audit de WebHawk (phase 1)
 
 - **Date** : 22 décembre 2026
-- **Code audité** : `main` (`6c72978`) et `copilot/full-audit-and-fix` (`df8b2bc`, PR #1)
+- **Code audité** : `main` (`856b67f`) et `copilot/full-audit-and-fix` (`0bef4b4`, PR #1). Identifiants mis à jour après le retrait des anciens rapports de l'historique. Le code audité n'a pas changé.
 - **Périmètre de cette phase** : lecture et mesure. Aucun fichier existant n'est modifié ; seul ce document est ajouté.
 
 ## 1. Synthèse
@@ -94,7 +94,7 @@ Limites : Juice Shop, DVWA et WebGoat n'ont pas été utilisés dans cette phase
 | M6 | `ssrf_scanner.py:99-101` | Toute redirection 301/302, même vers `/login`, est rapportée et arrête les tests du paramètre. [testé] | Analyser la destination ; traiter la redirection ouverte à part. |
 | M7 | `xss_scanner.py:235` | Reflet dans du JSON signalé comme XSS. [testé] | Tenir compte du type de contenu et du contexte HTML. |
 | M8 | `headers_scanner.py:6-35` | Comparaison à une chaîne exacte : une configuration solide reçoit 5 « mal configuré ». Recommande `X-XSS-Protection: 1; mode=block`, alors que l'OWASP conseille de ne pas l'envoyer ou de mettre `0`. [testé] | Analyser les directives ; retirer cette recommandation. |
-| M9 | `reports/`, `.gitignore` | 11 rapports suivis dans un dépôt public, 43 dans tout l'historique, portant sur des sites tiers. Un ancien rapport contient un cookie `_csrf`. [testé] | Retirer du suivi en phase 2. Réécriture de l'historique : décision du propriétaire. |
+| M9 | `reports/`, `.gitignore` | 11 rapports suivis dans un dépôt public, 43 dans tout l'historique, portant sur des sites tiers. Un ancien rapport contient un cookie `_csrf`. [testé] | Fait le 22 décembre 2026 : retirés du suivi et de l'historique des branches, à la demande du propriétaire. |
 | M10 | `main.py:151-155`, `headers_scanner.py:70-72` | Les en-têtes reçus sont écrits tels quels, cookies compris. [lu] | Masquage central avant tout affichage ou écriture. |
 | M11 | `main.py:303` | Question finale obligatoire : en CI, `EOFError` et code 1. [testé] | Mode interactif seulement sur demande. |
 

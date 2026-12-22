@@ -169,3 +169,8 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# WebHawk : les rapports et le périmètre décrivent des cibles réelles, ne jamais les publier
+/reports/
+scope*.toml
+*.requests.jsonl
