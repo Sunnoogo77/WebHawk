@@ -66,7 +66,6 @@ Connecté avec un compte de test créé pour l'occasion.
 ## Limites de ces mesures
 
 - Petit échantillon : 3 applis, quelques dizaines de points d'entrée.
-- DVWA et WebGoat ont été connectés par script : leurs jetons anti-CSRF de connexion empêchent
-  un simple `auth.toml` réutilisable.
+- DVWA et WebGoat ont été connectés par un script de mesure, pas par `--auth`.
 - Un faux positif reste possible sur une appli qui affiche une erreur SQL selon le nombre de guillemets
   sans être vulnérable. Cas jamais rencontré ici.
