@@ -120,10 +120,21 @@ def make_scope(*servers: Server, **overrides) -> Scope:
 def scan():
     clients = []
 
-    def go(server, *modules, active=True, allow_forms=False, path="/", scope=None, **options):
+    def go(
+        server,
+        *modules,
+        active=True,
+        allow_forms=False,
+        path="/",
+        scope=None,
+        done=None,
+        previous=(),
+        **options,
+    ):
+        resume = {"done": done, "previous": previous}
         client = Client(scope or make_scope(server), allow_forms=allow_forms, **options)
         clients.append(client)
-        return run_scan(client, server.url + path, modules, active=active)
+        return run_scan(client, server.url + path, modules, active=active, **resume)
 
     yield go
     for client in clients:

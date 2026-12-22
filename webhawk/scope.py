@@ -15,7 +15,7 @@ DEFAULT_PORTS = {"http": 80, "https": 443}
 # Un simple GET sur ces chemins peut déconnecter l'auditeur ou modifier des données.
 RISKY_PATH = re.compile(
     r"(?:^|[/_.=-])(?:log-?_?out|sign-?_?out|log-?_?off|delete|remove|destroy|unsubscribe"
-    r"|deactivate|revoke|reset|purge|supprimer|deconnexion)(?:$|[/_.?&=-])",
+    r"|deactivate|revoke|reset|purge|supprimer|deconnexion|change-?_?password)(?:$|[/_.?&=-])",
     re.IGNORECASE,
 )
 

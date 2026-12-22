@@ -102,3 +102,17 @@ def test_finding_id_is_stable(serve, scan):
     server = serve("x")
     first = {f.id for f in scan(server, Headers).findings}
     assert first == {f.id for f in scan(server, Headers).findings}
+
+
+def test_resume_skips_completed_modules_and_keeps_findings(serve, scan):
+    from webhawk.runner import ModuleResult, Status
+
+    server = serve("x")
+    first = scan(server, Stop, Headers)
+    assert first.interrupted
+    done = {"headers": ModuleResult("headers", Status.COMPLETED, "", 1)}
+    resumed = scan(server, Headers, Sqli, done=done, previous=first.findings)
+    # Headers n'est pas relancé, ses constats sont conservés.
+    assert resumed.modules[0] is done["headers"]
+    assert {f.id for f in first.findings} <= {f.id for f in resumed.findings}
+    assert resumed.modules[1].name == "sqli"

@@ -55,13 +55,24 @@ def run_scan(
     *,
     active: bool = False,
     on_update: Callable[[ScanResult], None] = lambda result: None,
+    done: dict[str, ModuleResult] | None = None,
+    previous: Iterable[Finding] = (),
 ) -> ScanResult:
+    """`done` et `previous` viennent d'un rapport interrompu : ces modules ne sont pas relancés."""
     result = ScanResult(target, _now(), active, client.dry_run)
-    ctx = Context(client, target)
+    ctx = Context(client, target, explore=active)
     stop_reason = ""
     seen: set[str] = set()
+    done = done or {}
+    for finding in previous:
+        if finding.id not in seen:
+            seen.add(finding.id)
+            result.findings.append(finding)
 
     for cls in modules:
+        if cls.name in done:
+            result.modules.append(done[cls.name])
+            continue
         outcome = ModuleResult(cls.name, Status.COMPLETED)
         result.modules.append(outcome)
         if stop_reason:

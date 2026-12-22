@@ -52,7 +52,7 @@ Le rapport et le journal des requêtes sont écrits dans `reports/`.
 | Mode | Option | Ce qui est envoyé |
 |---|---|---|
 | Passif (par défaut) | aucune | Une lecture normale de la page de départ |
-| Actif | `--active` | Des valeurs de test inoffensives, en lecture |
+| Actif | `--active` | Explore le site (40 pages max, sans sortir du périmètre), puis envoie des valeurs de test inoffensives, en lecture |
 | Actif avec formulaires | `--active --allow-forms` | Aussi des formulaires POST : **peut créer des données** |
 
 ## Modules
@@ -82,6 +82,7 @@ Pour un seul module : `--module headers`. L'option peut être répétée.
 - L'outil s'identifie par `WebHawk/<version>`.
 - Les secrets reconnus sont masqués dans le rapport et le journal.
 - Ctrl+C arrête proprement et conserve les résultats.
+- Chaque faille est prouvée deux fois, avec une nouvelle valeur, avant d'être signalée.
 
 Le masquage repose sur des formats connus : relisez un rapport avant de le partager.
 
@@ -95,6 +96,20 @@ Chaque module a un état : `completed`, `partial`, `not_tested`, `failed` ou `st
 | 1 | Scan incomplet |
 | 2 | Erreur d'utilisation ou de périmètre |
 | 130 | Arrêt demandé |
+
+## Reprendre un scan interrompu
+
+Après Ctrl+C ou un budget de requêtes épuisé, relancez la même commande avec `--resume` :
+
+```sh
+webhawk scan https://app.exemple.fr --all --active --resume reports/app.exemple.fr_20261222_101500.json
+```
+
+Les modules terminés ne sont pas relancés et leurs constats sont gardés. Le même rapport est complété. La reprise est refusée si la cible ou l'autorisation a changé.
+
+## Mesures
+
+Résultats réels sur des applis vulnérables locales : [docs/MESURES.md](docs/MESURES.md).
 
 ## Docker
 

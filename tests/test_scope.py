@@ -123,6 +123,7 @@ def test_refused(url):
         "/items/3/delete",
         "/sign_out",
         "/password/reset",
+        "/rest/user/change-password?new=x",
     ],
 )
 def test_risky_paths(path):

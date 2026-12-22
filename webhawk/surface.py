@@ -45,9 +45,19 @@ def parse_forms(page: Response) -> list[Form]:
     forms = []
     for tag in soup.find_all("form"):
         fields, hidden = [], set()
-        for item in tag.find_all(["input", "textarea", "select"]):
+        clicked = False
+        for item in tag.find_all(["input", "textarea", "select", "button"]):
             name = item.get("name")
             kind = (item.get("type") or "text").lower() if item.name == "input" else item.name
+            if item.name == "button":
+                kind = (item.get("type") or "submit").lower()
+            if name and kind in ("submit", "image") and not clicked:
+                # Un navigateur envoie le bouton cliqué ; certains serveurs l'exigent.
+                # Il reste fixe, comme un champ caché.
+                clicked = True
+                hidden.add(name)
+                fields.append((name, item.get("value") or ""))
+                continue
             if not name or kind in _NOT_FILLED:
                 continue
             if kind in ("checkbox", "radio") and not item.has_attr("checked"):
