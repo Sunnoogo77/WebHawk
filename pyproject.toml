@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "webhawk"
+description = "Évaluation non destructive de la sécurité des applications web, pour audits autorisés"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dynamic = ["version"]
+dependencies = [
+    "requests>=2.32,<3",
+    "beautifulsoup4>=4.12,<5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.15"]
+
+[project.scripts]
+webhawk = "webhawk.cli:main"
+
+[project.urls]
+Source = "https://github.com/Sunnoogo77/WebHawk"
+
+[tool.setuptools.packages.find]
+include = ["webhawk*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "webhawk.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S110", "S112", "S501", "BLE"]
