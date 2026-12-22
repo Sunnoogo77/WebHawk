@@ -70,10 +70,14 @@ def test_xss_in_form_with_token_and_textarea(serve, scan):
 SQL_ERROR = "You have an error in your SQL syntax; check the manual"
 
 
+def _concatenated_query(request):
+    """Comme une requête construite par concaténation : un guillemet impair la casse."""
+    return SQL_ERROR if request.value("q").count("'") % 2 else "ok"
+
+
 def test_sqli_vulnerable(serve, scan):
-    server = serve(app(lambda r: SQL_ERROR if "'" in r.value("q") else "ok"))
-    (found,) = scan(server, Sqli).findings
-    assert found.cwe == "CWE-89"
+    (found,) = scan(serve(app(_concatenated_query)), Sqli).findings
+    assert (found.cwe, found.confidence) == ("CWE-89", "confirmed")
 
 
 @pytest.mark.parametrize("text", ["ok", "PHP Fatal error : guide", SQL_ERROR])
@@ -176,9 +180,13 @@ def test_idor_lists_candidates_without_requesting_them(serve, scan):
 
 def test_ssrf_lists_candidates_without_injecting(serve, scan):
     server = serve('<a href="/go?url=http://a.test&q=1">x</a>')
-    (found,) = scan(server, Ssrf).findings
+    (found,) = scan(server, Ssrf, active=False).findings
     assert found.parameter == "url"
     assert [r.raw for r in server.requests] == ["/"]
+    # En mode actif, l'exploration peut lire le lien, mais jamais changer la valeur.
+    scan(server, Ssrf)
+    sent = [r.value("url") for r in server.requests if r.path == "/go"]
+    assert sent and set(sent) == {"http://a.test"}
 
 
 def test_ports(serve, scan, monkeypatch):
@@ -187,3 +195,34 @@ def test_ports(serve, scan, monkeypatch):
     assert scan(server, Ports).modules[0].status == "not_tested"
     result = scan(server, Ports, scope=make_scope(server, port_scan=True))
     assert f"open-{server.port}" in {f.rule for f in result.findings}
+
+
+# --- Confirmation : un signal isolé ne suffit pas -------------------------------
+
+
+def test_xss_flaky_reflection_is_not_reported(serve, scan):
+    """La première balise revient (cache, hasard), la seconde non : pas de constat."""
+    calls = {"n": 0}
+
+    def answer(request):
+        calls["n"] += 1
+        return f"<p>{request.value('q')}</p>" if calls["n"] == 2 else "<p>fixe</p>"
+
+    assert scan(serve(app(answer)), Xss).findings == []
+
+
+def test_sqli_error_on_any_quote_is_not_reported(serve, scan):
+    """Une page qui affiche l'erreur même pour '' (forme échappée) ne prouve rien."""
+    server = serve(app(lambda r: SQL_ERROR if "'" in r.value("q") else "ok"))
+    # Le guillemet doublé contient aussi « ' » : l'erreur apparaît, donc rejet.
+    assert scan(server, Sqli).findings == []
+
+
+def test_rce_needs_two_correct_calculations(serve, scan):
+    calls = {"n": 0}
+
+    def answer(request):
+        calls["n"] += 1
+        return _shell(request) if calls["n"] <= 2 else "ok"
+
+    assert scan(serve(app(answer, "/go?cmd=a")), Rce).findings == []

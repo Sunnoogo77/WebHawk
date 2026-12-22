@@ -8,6 +8,16 @@ COMMAND_NAME = re.compile(
 )
 
 
+def _pair() -> tuple[int, int]:
+    return 10_000 + secrets.randbelow(80_000), 10_000 + secrets.randbelow(80_000)
+
+
+def _computes(ctx, point, original: str, index: int, a: int, b: int) -> bool:
+    """Le résultat n'est jamais dans la requête : un simple réaffichage ne trompe pas."""
+    response = ctx.attempt(point.send, ctx.client, original + probes(a, b)[index])
+    return response is not None and str(a * b) in response.text
+
+
 def probes(a: int, b: int) -> tuple[str, ...]:
     """Un calcul affiché, rien d'autre : ni lecture, ni écriture, ni réseau, ni attente."""
     unix = f"echo wh$(({a}*{b}))"
@@ -22,16 +32,18 @@ class Rce(Module):
     def run(self, ctx):
         points = [p for p in ctx.points() if COMMAND_NAME.match(p.parameter)]
         if not points:
-            raise NotApplicable("aucun paramètre évoquant une commande sur la page de départ")
+            raise NotApplicable("aucun paramètre évoquant une commande")
         for point in points:
-            a, b = 10_000 + secrets.randbelow(80_000), 10_000 + secrets.randbelow(80_000)
-            # Le résultat n'est jamais dans la requête : un simple réaffichage ne trompe pas.
-            result = str(a * b)
             original = dict(point.params)[point.parameter]
-            for probe in probes(a, b):
-                response = ctx.attempt(point.send, ctx.client, original + probe)
-                if response is None or result not in response.text:
+            for index in range(len(probes(1, 1))):
+                a, b = _pair()
+                if not _computes(ctx, point, original, index, a, b):
                     continue
+                # Confirmation avec un autre calcul : le résultat ne peut pas être deviné.
+                c, d = _pair()
+                if not _computes(ctx, point, original, index, c, d):
+                    continue
+                result = str(a * b)
                 yield self.finding(
                     "command-injection",
                     "Commande exécutée par le serveur",

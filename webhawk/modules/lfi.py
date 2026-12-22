@@ -25,6 +25,9 @@ class Lfi(Module):
                 response = ctx.attempt(point.send, ctx.client, probe)
                 if response is None or not pattern.search(response.text):
                     continue
+                again = ctx.attempt(point.send, ctx.client, probe)
+                if again is None or not pattern.search(again.text):
+                    continue
                 yield self.finding(
                     "path-traversal",
                     "Fichier local lisible par traversée de chemin",
