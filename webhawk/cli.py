@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import json
 import re
 import signal
 import sys
@@ -12,11 +13,11 @@ from urllib.parse import urlsplit
 
 from webhawk import __version__
 from webhawk.client import Client, RequestLog
-from webhawk.finding import SEVERITY_ORDER
+from webhawk.finding import SEVERITY_ORDER, Finding
 from webhawk.modules import MODULES
 from webhawk.redact import redact_text, redact_url
 from webhawk.report import build_report, write_report
-from webhawk.runner import ScanResult, Status, run_scan
+from webhawk.runner import ModuleResult, ScanResult, Status, run_scan
 from webhawk.scope import TEMPLATE, HostRule, OutOfScope, ScopeError, load_scope
 
 EXIT_OK, EXIT_INCOMPLETE, EXIT_USAGE, EXIT_INTERRUPTED = 0, 1, 2, 130
@@ -77,6 +78,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--ignore-ssl", action="store_true", help="accepter un certificat TLS invalide"
     )
     scan.add_argument("--output", type=Path, default=Path("reports"), metavar="DOSSIER")
+    scan.add_argument(
+        "--resume",
+        type=Path,
+        metavar="RAPPORT",
+        help="reprendre un scan interrompu à partir de son rapport JSON",
+    )
     scan.add_argument("--quiet", action="store_true", help="n'afficher que le bilan")
     return parser
 
@@ -119,13 +126,20 @@ def _scan(args: argparse.Namespace) -> int:
     selected = [m for m in MODULES if args.all or m.name in args.modules]
 
     print(NOTICE, file=sys.stderr)
-    args.output.mkdir(parents=True, exist_ok=True)
-    stem = _output_stem(args.output, args.target)
-    report_path = stem.with_name(stem.name + ".json")
-    log_path = stem.with_name(stem.name + ".requests.jsonl")
+    done: dict[str, ModuleResult] = {}
+    earlier: list[Finding] = []
+    if args.resume:
+        report_path = args.resume
+        done, earlier = _load_resume(report_path, args.target, scope.reference)
+        log_path = report_path.with_name(report_path.stem + ".requests.jsonl")
+    else:
+        args.output.mkdir(parents=True, exist_ok=True)
+        stem = _output_stem(args.output, args.target)
+        report_path = stem.with_name(stem.name + ".json")
+        log_path = stem.with_name(stem.name + ".requests.jsonl")
     client = Client(
         scope,
-        log=RequestLog(log_path),
+        log=RequestLog(log_path, append=bool(args.resume)),
         allow_forms=args.allow_forms,
         verify_tls=not args.ignore_ssl,
         dry_run=args.dry_run,
@@ -154,7 +168,15 @@ def _scan(args: argparse.Namespace) -> int:
 
     previous = signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
-        result = run_scan(client, args.target, selected, active=args.active, on_update=update)
+        result = run_scan(
+            client,
+            args.target,
+            selected,
+            active=args.active,
+            on_update=update,
+            done=done,
+            previous=earlier,
+        )
     finally:
         signal.signal(signal.SIGTERM, previous)
         client.close()
@@ -179,6 +201,27 @@ def _summary(result: ScanResult, client: Client, report_path: Path, log_path: Pa
         print("Non testé ou incomplet : " + ", ".join(skipped))
     print(f"Requêtes envoyées : {client.log.counts['sent'] + client.log.counts['failed']}")
     print(f"Rapport : {report_path}\nJournal : {log_path}")
+
+
+def _load_resume(
+    path: Path, target: str, reference: str
+) -> tuple[dict[str, ModuleResult], list[Finding]]:
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ScopeError(f"Rapport illisible : {exc}") from exc
+    if report.get("target") != redact_url(target):
+        raise ScopeError("Ce rapport concerne une autre cible : reprise refusée")
+    if report.get("authorization", {}).get("reference") != reference:
+        raise ScopeError("Ce rapport a été fait avec une autre autorisation : reprise refusée")
+    done = {
+        m["name"]: ModuleResult(m["name"], Status(m["status"]), m["detail"], m["requests"])
+        for m in report.get("modules", [])
+        # Seul un module terminé est sauté. Un module non testé est relancé : c'est peu
+        # coûteux, et les options ou le périmètre ont pu changer depuis.
+        if m["status"] == Status.COMPLETED
+    }
+    return done, [Finding.from_dict(f) for f in report.get("findings", [])]
 
 
 def _output_stem(folder: Path, target: str) -> Path:

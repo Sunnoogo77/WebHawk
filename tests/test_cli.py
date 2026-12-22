@@ -75,3 +75,34 @@ def test_init_creates_but_never_overwrites(tmp_path):
     assert main(["init", "autre.test", "--scope", str(path)]) == 2
     assert path.read_text() == before
     assert main(["scan", "https://app.test", "--scope", str(path), "--all"]) == 2
+
+
+def test_resume_finishes_an_interrupted_scan(serve, tmp_path, scope_file):
+    page = '<a href="/go?q=1">x</a>'
+    server = serve(lambda r: (200, "text/html", page))
+    scope = scope_file(server.port)
+    text = open(scope).read().replace("[limits]\n", "[limits]\nmax_requests = 3\n")
+    open(scope, "w").write(text)
+    code, report = run(tmp_path, server, scope, "--all", "--active")
+    assert code == 1 and report["scan"]["incomplete"]
+    stopped = [m["name"] for m in report["modules"] if m["status"] == "stopped"]
+    assert stopped
+
+    open(scope, "w").write(text.replace("max_requests = 3", "max_requests = 2000"))
+    path = next((tmp_path / "o").glob("*.json"))
+    assert (
+        main(["scan", server.url, "--scope", scope, "--all", "--active", "--resume", str(path)])
+        == 0
+    )
+    final = json.loads(path.read_text())
+    assert not final["scan"]["incomplete"]
+    assert len(list((tmp_path / "o").glob("*.json"))) == 1
+
+
+def test_resume_refuses_another_target(serve, tmp_path, scope_file):
+    server = serve("x")
+    scope = scope_file(server.port)
+    run(tmp_path, server, scope, "--module", "headers")
+    path = next((tmp_path / "o").glob("*.json"))
+    other = server.url + "/autre"
+    assert main(["scan", other, "--scope", scope, "--all", "--resume", str(path)]) == 2

@@ -72,3 +72,20 @@ class Finding:
             "owasp": self.owasp,
             "remediation": self.remediation,
         }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, str]) -> Finding:
+        """Relit un constat d'un rapport. Les valeurs y sont déjà masquées."""
+        return cls(
+            module=data["module"],
+            rule=data["rule"],
+            title=data["title"],
+            severity=Severity(data["severity"]),
+            confidence=Confidence(data["confidence"]),
+            url=data["url"],
+            evidence=data["evidence"],
+            remediation=data["remediation"],
+            cwe=data.get("cwe", ""),
+            owasp=data.get("owasp", ""),
+            parameter=data.get("parameter", ""),
+        )

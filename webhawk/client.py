@@ -65,12 +65,14 @@ class RequestLog:
     """Journal JSON Lines de toutes les requêtes, envoyées ou refusées."""
 
     path: Path | None = None
+    append: bool = False
     counts: Counter[str] = field(default_factory=Counter)
 
     def __post_init__(self) -> None:
         self._file = None
         if self.path:
-            fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            mode = os.O_APPEND if self.append else os.O_TRUNC
+            fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | mode, 0o600)
             self._file = os.fdopen(fd, "w", encoding="utf-8")
 
     def write(self, outcome: str, **entry: object) -> None:
