@@ -1,197 +1,120 @@
-# **🦅 WebHawk - Scanner de Vulnérabilités Web**  
-### **📡 Un outil éducatif pour apprendre et détecter les vulnérabilités web courantes !**  
+# WebHawk
 
-![WebHawk Banner](img/WebHawk_Interface.png)
----
+![WebHawk](img/WebHawk_Interface.png)
 
-## **📖 Introduction**
-**WebHawk** est un scanner de sécurité web open-source conçu **à des fins éducatives** et destiné aux pentesteurs et développeurs souhaitant **comprendre et tester les vulnérabilités courantes** des applications web.  
+WebHawk évalue la sécurité d'une application web en ligne de commande, sans action destructive. Il produit un rapport JSON.
 
-🚀 **Fonctionnalités principales** :
-- 📌 **Détection de 9 types de vulnérabilités web**  
-- 🔍 **Mode interactif et mode CLI (Command Line Interface)**  
-- ⚡ **Rapports de scan en JSON**  
-- 🔄 **Conteneurisé avec Docker pour une exécution simplifiée**  
+> **Audits autorisés uniquement.** Vous devez posséder la cible ou avoir l'accord écrit de son propriétaire. Vous êtes seul responsable de l'usage de l'outil. Lisez [DISCLAIMER.md](DISCLAIMER.md).
 
-### **⚠️ Avertissement**
-> **Cet outil est destiné à un usage éducatif uniquement**.  
-> **N’utilisez WebHawk que sur des sites dont vous avez l’autorisation**.  
+**État : version alpha.** La sûreté est en place, mais la détection est encore limitée : WebHawk n'examine que la page de départ. Voir le [plan](docs/AUDIT.md#7-plan).
 
----
+## Installation
 
-## **📂 Fonctionnalités et Vulnérabilités Détectées**
-### **1️⃣ Port Scanner**
-> **Description** : Scanne les **ports ouverts** sur une cible pour identifier les services en cours d’exécution (HTTP, SSH, MySQL, etc.).  
-> **Pourquoi ?** : Un port ouvert peut **révéler des services vulnérables** s’ils ne sont pas sécurisés correctement.  
+Python 3.11 ou plus récent.
 
-📌 **Commande d'exécution :**  
-```sh
-webhawk https://example.com --ports
-```
-
----
-
-### **2️⃣ Headers Security Scanner**
-> **Description** : Analyse les **en-têtes HTTP** pour identifier les **mauvaises configurations** ou les en-têtes de sécurité manquants.  
-> **Pourquoi ?** : Des **mauvais headers** peuvent exposer l’application à des attaques comme **Clickjacking**, **MIME Sniffing**, ou **MITM**.  
-
-📌 **Commande d'exécution :**  
-```sh
-webhawk https://example.com --headers
-```
-
----
-
-### **3️⃣ SQL Injection (SQLi) Scanner**
-> **Description** : Détecte les **injections SQL** via les **URL** et **formulaires**.  
-> **Pourquoi ?** : Une injection SQL permet à un attaquant **d'exécuter des requêtes malveillantes** sur la base de données et d’accéder à des informations sensibles.  
-
-📌 **Commande d'exécution :**  
-```sh
-webhawk https://example.com --sqli
-```
-
----
-
-### **4️⃣ Local File Inclusion (LFI) Scanner**
-> **Description** : Détecte la vulnérabilité LFI qui permet de lire **des fichiers système** via un paramètre mal sécurisé.  
-> **Pourquoi ?** : Peut être exploité pour lire des fichiers sensibles comme `/etc/passwd`.  
-
-📌 **Commande d'exécution :**  
-```sh
-webhawk https://example.com --lfi
-```
-
----
-
-### **5️⃣ Cross-Site Scripting (XSS) Scanner**
-> **Description** : Teste les vulnérabilités **XSS** dans les **URLs, formulaires et cookies**.  
-> **Pourquoi ?** : Une faille XSS permet d’injecter du **JavaScript malveillant** dans le navigateur d’un utilisateur.  
-
-📌 **Commande d'exécution :**  
-```sh
-webhawk https://example.com --xss
-```
-
----
-
-### **6️⃣ Insecure Direct Object Reference (IDOR) Scanner**
-> **Description** : Vérifie si l'accès à certaines ressources est mal protégé, permettant de récupérer **des données non autorisées**.  
-> **Pourquoi ?** : Une faille **IDOR** permet d'accéder aux comptes d'autres utilisateurs sans autorisation.  
-
-📌 **Commande d'exécution :**  
-```sh
-webhawk https://example.com --idor
-```
-
----
-
-### **7️⃣ Cross-Site Request Forgery (CSRF) Scanner**
-> **Description** : Vérifie si les requêtes sensibles sont protégées contre les **attaques CSRF**.  
-> **Pourquoi ?** : Une faille CSRF permet **d’exécuter des actions à l’insu de l’utilisateur**.  
-
-📌 **Commande d'exécution :**  
-```sh
-webhawk https://example.com --csrf
-```
-
----
-
-### **8️⃣ Server-Side Request Forgery (SSRF) Scanner**
-> **Description** : Teste si le serveur peut être incité à faire des **requêtes vers d’autres systèmes internes**.  
-> **Pourquoi ?** : Peut permettre un attaquant d’accéder à des ressources internes de l’entreprise.  
-
-📌 **Commande d'exécution :**  
-```sh
-webhawk https://example.com --ssrf
-```
-
----
-
-### **9️⃣ Remote Code Execution (RCE) Scanner**
-> **Description** : Vérifie si un site exécute **des commandes système non sécurisées**.  
-> **Pourquoi ?** : Une vulnérabilité RCE permet **d’exécuter des commandes malveillantes** sur le serveur.  
-
-📌 **Commande d'exécution :**  
-```sh
-webhawk https://example.com --rce
-```
-
----
-
-### **🔟 Directory & File Scanner**
-> **Description** : Recherche **des fichiers et répertoires cachés** sur le serveur.  
-> **Pourquoi ?** : Peut révéler des fichiers **sensibles** comme `config.php`, `backup.zip`, ou `.env`.  
-
-📌 **Commande d'exécution :**  
-```sh
-webhawk https://example.com --dirs
-```
-
----
-
-## **📦 Installation et Exécution**
-### **🔧 Installation via Docker**
-WebHawk est conteneurisé pour simplifier son utilisation.  
-📌 **Commande pour exécuter WebHawk avec Docker :**
-```sh
-docker run --rm -it webhawk https://example.com --full
-```
-
----
-
-### **🔧 Installation Manuelle**
-📌 **1️⃣ Cloner le dépôt GitHub**
 ```sh
 git clone https://github.com/Sunnoogo77/WebHawk.git
 cd WebHawk
+python3 -m venv .venv
+. .venv/bin/activate        # Windows : .venv\Scripts\activate
+pip install .
 ```
-📌 **2️⃣ Installer les dépendances**
+
+## Premier audit
+
+**1. Créer le fichier de périmètre**
+
 ```sh
-pip install -r requirements.txt
+webhawk init app.exemple.fr
 ```
-📌 **3️⃣ Lancer WebHawk**
+
+Ouvrez `scope.toml`, indiquez la référence de l'autorisation et qui l'a donnée, puis acceptez la responsabilité. Sans ce fichier rempli, WebHawk refuse de démarrer.
+
+**2. Voir ce qui serait envoyé, sans rien envoyer**
+
 ```sh
-python3 main.py https://example.com --full
+webhawk scan https://app.exemple.fr --all --active --dry-run
 ```
 
----
+La simulation ne lit pas la page. Elle ne peut donc pas lister les tests qui dépendent de son contenu.
 
-## **📑 Mode Interactif**
-Vous pouvez aussi lancer **WebHawk en mode interactif** :  
+**3. Lancer l'audit**
+
 ```sh
-webhawk
-```
-🌟 **Exemple d'affichage :**
-```
-
-
-        ██╗    ██╗███████╗██████╗ ██╗  ██╗ █████╗ ██╗    ██╗██╗  ██╗
-        ██║    ██║██╔════╝██╔══██╗██║  ██║██╔══██╗██║    ██║██║ ██║
-        ██║ █╗ ██║█████╗  ██████╔╝███████║███████║██║ █╗ ██║████║
-        ██║███╗██║██╔══╝  ██╔══██╗██╔══██║██╔══██║██║███╗██║██╔═██║
-        ╚███╔███╔╝███████╗██████╔╝██║  ██║██║  ██║╚███╔███╔╝██║  ██║
-         ╚══╝╚══╝ ╚══════╝╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝ ╚══╝╚══╝ ╚═╝  ╚═╝
-
-
-                    ----------------------
-WebHawk - Scanner de vulnérabilités web | Par @Sunnoogo77
-
-Github: https://github.com/Sunnoogo77/WebHawk
-
-
-[+] Cible détectée : https://example.com
+webhawk scan https://app.exemple.fr --all            # mode passif
+webhawk scan https://app.exemple.fr --all --active   # mode actif
 ```
 
----
+Le rapport et le journal des requêtes sont écrits dans `reports/`.
 
-## **📜 Licence**
-Ce projet est sous **licence MIT**.  
-Utilisation autorisée à des **fins éducatives uniquement**. **Ne pas utiliser pour des actions illégales !** 🚫
+## Modes
 
+| Mode | Option | Ce qui est envoyé |
+|---|---|---|
+| Passif (par défaut) | aucune | Une lecture normale de la page de départ |
+| Actif | `--active` | Des valeurs de test inoffensives, en lecture |
+| Actif avec formulaires | `--active --allow-forms` | Aussi des formulaires POST : **peut créer des données** |
 
----
+## Modules
 
-## **🎯 Conclusion**
-WebHawk est **un outil éducatif puissant** qui permet d’apprendre les vulnérabilités web tout en pratiquant.  
-🔥 **Testez votre propre site et améliorez sa sécurité !** 🚀
+| Module | Mode | Rôle |
+|---|---|---|
+| `headers` | passif | En-têtes de sécurité HTTP |
+| `csrf` | passif | Formulaires POST sans jeton visible |
+| `idor` | passif | Identifiants à tester à la main |
+| `ssrf` | passif | Paramètres recevant une URL, à vérifier à la main |
+| `ports` | actif | Ports courants, si `port_scan = true` |
+| `files` | actif | Fichiers sensibles exposés |
+| `xss` | actif | Balise inerte renvoyée sans échappement |
+| `sqli` | actif | Erreur SQL provoquée par un guillemet |
+| `lfi` | actif | Traversée de chemin |
+| `rce` | actif | Commande prouvée par un calcul |
+
+Pour un seul module : `--module headers`. L'option peut être répétée.
+
+## Garde-fous
+
+- Toute requête est vérifiée contre le périmètre, redirections comprises.
+- Les chemins risqués (`logout`, `delete`...) sont évités par défaut.
+- Seuls GET, HEAD et OPTIONS sont permis, plus POST avec `--allow-forms`.
+- Débit et nombre total de requêtes sont limités.
+- Le certificat TLS est vérifié, sauf avec `--ignore-ssl`.
+- L'outil s'identifie par `WebHawk/<version>`.
+- Les secrets reconnus sont masqués dans le rapport et le journal.
+- Ctrl+C arrête proprement et conserve les résultats.
+
+Le masquage repose sur des formats connus : relisez un rapport avant de le partager.
+
+## Lire le résultat
+
+Chaque module a un état : `completed`, `partial`, `not_tested`, `failed` ou `stopped`. **`not_tested` ne veut jamais dire « sain ».**
+
+| Code de sortie | Sens |
+|---|---|
+| 0 | Scan terminé, avec ou sans constats |
+| 1 | Scan incomplet |
+| 2 | Erreur d'utilisation ou de périmètre |
+| 130 | Arrêt demandé |
+
+## Docker
+
+```sh
+docker build -t webhawk .
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" webhawk scan https://app.exemple.fr --all
+```
+
+`scope.toml` doit se trouver dans le dossier courant. Les rapports y sont écrits aussi.
+
+## Développement
+
+```sh
+pip install -e ".[dev]"
+pytest
+ruff check .
+```
+
+Les tests n'utilisent que des serveurs locaux.
+
+## Licence
+
+[MIT](LICENSE)
