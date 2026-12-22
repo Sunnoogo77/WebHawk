@@ -189,12 +189,30 @@ def test_ssrf_lists_candidates_without_injecting(serve, scan):
     assert sent and set(sent) == {"http://a.test"}
 
 
+def test_idor_healthy(serve, scan):
+    server = serve('<a href="/video?v=guide">y</a><a href="/page?lang=fr">z</a>')
+    assert scan(server, Idor).findings == []
+
+
+def test_ssrf_healthy(serve, scan):
+    server = serve('<a href="/go?q=chat&page=2">x</a>')
+    assert scan(server, Ssrf).findings == []
+
+
 def test_ports(serve, scan, monkeypatch):
     server = serve("x")
     monkeypatch.setitem(PORTS, server.port, "test")
     assert scan(server, Ports).modules[0].status == "not_tested"
     result = scan(server, Ports, scope=make_scope(server, port_scan=True))
     assert f"open-{server.port}" in {f.rule for f in result.findings}
+
+
+def test_ports_healthy(serve, scan, monkeypatch):
+    """Aucun port de la liste n'est ouvert : aucun constat."""
+    server = serve("x")
+    monkeypatch.setattr("webhawk.modules.ports.PORTS", {1: "fermé"})
+    result = scan(server, Ports, scope=make_scope(server, port_scan=True))
+    assert result.findings == []
 
 
 # --- Confirmation : un signal isolé ne suffit pas -------------------------------
