@@ -51,6 +51,8 @@ class Response:
     truncated: bool = False
     blocked_redirect: str = ""
     simulated: bool = False
+    # En-têtes Set-Cookie un par un : requests les fusionne avec des virgules.
+    set_cookies: tuple[str, ...] = ()
 
     @property
     def content_type(self) -> str:
@@ -240,6 +242,8 @@ class Client:
                 body, truncated = self._read(raw, start)
                 headers = raw.headers
                 status = raw.status_code
+                getlist = getattr(raw.raw.headers, "getlist", None)
+                set_cookies = tuple(getlist("Set-Cookie")) if getlist else ()
                 encoding = raw.encoding or "utf-8"
         except (requests.RequestException, urllib3.exceptions.HTTPError, OSError) as exc:
             reason = redact_text(f"{type(exc).__name__}: {exc}")[:300]
@@ -251,7 +255,7 @@ class Client:
             text = body.decode(encoding, errors="replace")
         except LookupError:
             text = body.decode("utf-8", errors="replace")
-        return Response(url, status, headers, text, elapsed, truncated)
+        return Response(url, status, headers, text, elapsed, truncated, set_cookies=set_cookies)
 
     def _read(self, raw: requests.Response, start: float) -> tuple[bytes, bool]:
         """Lit au plus MAX_BODY octets et borne la durée totale, pas seulement chaque lecture."""

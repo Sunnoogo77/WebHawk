@@ -33,6 +33,8 @@ STATIC_SUFFIX = re.compile(
 class CrawlResult:
     pages: list[Response] = field(default_factory=list)
     points: list[InjectionPoint] = field(default_factory=list)
+    # Scripts lus pendant l'exploration : routes, secrets, versions de bibliothèques.
+    scripts: list[Response] = field(default_factory=list)
     reached_limit: bool = False
 
 
@@ -77,6 +79,8 @@ def crawl(client: Client, start: str, *, max_pages: int = 40) -> CrawlResult:
             for source in _script_sources(page):
                 enqueue(source)
         else:
+            if "javascript" in page.content_type:
+                result.scripts.append(page)
             for found in _paths_in_code(page):
                 enqueue(urljoin(base, found))
     return result

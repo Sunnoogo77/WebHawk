@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import ClassVar
 
 from webhawk.client import Client, RequestFailed, Response
-from webhawk.crawler import crawl
+from webhawk.crawler import CrawlResult, crawl
 from webhawk.finding import Confidence, Finding, Severity
 from webhawk.scope import OutOfScope
 from webhawk.surface import InjectionPoint, injection_points
@@ -32,6 +32,8 @@ class Context:
     failures: list[str] = field(default_factory=list)
     _page: Response | None = None
     _points: list[InjectionPoint] | None = None
+    _site: CrawlResult | None = None
+    _discovered: list[InjectionPoint] = field(default_factory=list)
 
     def page(self) -> Response:
         """Page de départ, demandée une seule fois pour tous les modules."""
@@ -49,14 +51,38 @@ class Context:
         if self._points is None:
             start_points = injection_points(self.page(), self.client)
             merged = {(p.method, p.url, p.parameter): p for p in start_points}
-            if self.explore:
-                for point in crawl(self.client, self.target, max_pages=self.max_pages).points:
-                    merged.setdefault((point.method, point.url, point.parameter), point)
+            for point in self.site().points:
+                merged.setdefault((point.method, point.url, point.parameter), point)
+            for point in self._discovered:
+                merged.setdefault((point.method, point.url, point.parameter), point)
             self._points = list(merged.values())
         if not self._points:
             where = "sur le site exploré" if self.explore else "sur la page de départ"
             raise NotApplicable(f"aucun paramètre testable {where}")
         return self._points
+
+    def site(self) -> CrawlResult:
+        """Résultat de l'exploration, faite une seule fois. Vide en mode passif."""
+        if self._site is None:
+            if self.explore:
+                self._site = crawl(self.client, self.target, max_pages=self.max_pages)
+            else:
+                self._site = CrawlResult()
+        return self._site
+
+    def pages(self) -> list[Response]:
+        """Page de départ puis pages explorées, sans doublon."""
+        start = self.page()
+        return [start, *(p for p in self.site().pages if p.url != start.url)]
+
+    def scripts(self) -> list[Response]:
+        return self.site().scripts
+
+    def add_points(self, points: list[InjectionPoint]) -> None:
+        """Points trouvés autrement (spécification OpenAPI) : testés par les modules suivants."""
+        current = self._points if self._points is not None else self._discovered
+        known = {(p.method, p.url, p.parameter) for p in current}
+        current.extend(p for p in points if (p.method, p.url, p.parameter) not in known)
 
     def attempt(self, action, *args, **kwargs) -> Response | None:
         """Requête dont l'échec est compté au rapport sans arrêter le module."""
