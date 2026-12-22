@@ -88,10 +88,11 @@ def test_csp_healthy(serve, scan):
 
 
 def test_jwt_vulnerable(serve, scan):
-    token = jwt({"sub": 1, "password": "0192023a7bbd73250516f069df18b500"}, alg="none")
+    token = jwt({"data": {"id": 1, "password": "0192023a7bbd73250516f069df18b500"}}, alg="none")
     server = serve(page(f'{{"token": "{token}"}}', kind="application/json"))
     findings = scan(server, Jwt, active=False).findings
     assert {f.rule for f in findings} == {"alg-none", "sensitive-claims", "no-expiry"}
+    assert "data.password" in next(f.evidence for f in findings if f.rule == "sensitive-claims")
     text = json.dumps([f.to_dict() for f in findings])
     assert token not in text and "0192023a" not in text
 

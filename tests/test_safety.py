@@ -135,3 +135,20 @@ def test_scan_survives_redirect_out_of_scope(serve, scan):
     result = scan(server, *MODULES, allow_forms=True)
     assert result.incomplete
     assert other.requests == []
+
+
+def test_credential_forms_and_parameters_are_never_sent(serve, scan):
+    """Formulaire de changement de mot de passe en GET (comme la leçon CSRF de DVWA)."""
+    page = (
+        '<form action="/csrf" method="get"><input type="password" name="password_new">'
+        '<input type="password" name="password_conf"><input type="submit" name="Change"></form>'
+        '<form action="/login" method="post"><input name="user"><input type="password" name="p">'
+        "</form>"
+        '<a href="/reset?new_pwd=x&q=1">lien</a><a href="/ok?q=1">ok</a>'
+    )
+    server = serve(page)
+    scan(server, *MODULES, allow_forms=True)
+    paths = {r.path for r in server.requests}
+    assert "/csrf" not in paths and "/login" not in paths
+    assert "/reset" not in paths
+    assert "/ok" in paths

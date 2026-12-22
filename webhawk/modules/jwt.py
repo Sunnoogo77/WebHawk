@@ -26,6 +26,17 @@ def decode(token: str) -> tuple[dict, dict] | None:
     return head, body
 
 
+def _sensitive_keys(data, prefix="", depth=0):
+    """Noms de champs sensibles, y compris imbriqués (data.password)."""
+    if not isinstance(data, dict) or depth > 3:
+        return
+    for key, value in data.items():
+        path = f"{prefix}{key}"
+        if SENSITIVE_CLAIM.search(str(key)) and value not in (None, "", 0):
+            yield path
+        yield from _sensitive_keys(value, path + ".", depth + 1)
+
+
 class Jwt(Module):
     """Analyse les jetons JWT vus pendant le scan, sans jamais en fabriquer ni en modifier."""
 
@@ -65,7 +76,7 @@ class Jwt(Module):
                     "Signer tous les jetons et refuser alg none côté serveur.",
                     "CWE-347",
                 )
-            sensitive = sorted(k for k in body if SENSITIVE_CLAIM.search(k))
+            sensitive = sorted(set(_sensitive_keys(body)))
             if sensitive:
                 yield self._finding(
                     "sensitive-claims",
