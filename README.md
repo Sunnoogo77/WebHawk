@@ -60,11 +60,21 @@ Le rapport et le journal des requêtes sont écrits dans `reports/`.
 | Module | Mode | Rôle |
 |---|---|---|
 | `headers` | passif | En-têtes de sécurité HTTP |
+| `csp` | passif | Faiblesses de la Content-Security-Policy |
+| `cookies` | passif | Cookies sans Secure, HttpOnly ou SameSite |
 | `csrf` | passif | Formulaires POST sans jeton visible |
 | `idor` | passif | Identifiants à tester à la main |
 | `ssrf` | passif | Paramètres recevant une URL, à vérifier à la main |
+| `jwt` | passif | JWT non signés, sans expiration ou avec des données sensibles |
+| `secrets` | passif | Clés et jetons visibles dans le code servi, source maps |
+| `components` | passif | Bibliothèques et serveurs aux failles connues (CVE) |
+| `cloud` | passif | Stockages S3, GCS, Azure, Firebase cités |
 | `ports` | actif | Ports courants, si `port_scan = true` |
 | `files` | actif | Fichiers sensibles exposés |
+| `cors` | actif | Origines étrangères acceptées |
+| `oauth` | actif | Configuration OAuth / OpenID Connect dépréciée |
+| `tenant` | actif | Un compte lit les données d'un autre (avec `--auth`) |
+| `api` | actif | Spécification OpenAPI et GraphQL ; leurs opérations GET sont testées |
 | `xss` | actif | Balise inerte renvoyée sans échappement |
 | `sqli` | actif | Erreur SQL provoquée par un guillemet |
 | `lfi` | actif | Traversée de chemin |
@@ -76,6 +86,8 @@ Pour un seul module : `--module headers`. L'option peut être répétée.
 
 - Toute requête est vérifiée contre le périmètre, redirections comprises.
 - Les chemins risqués (`logout`, `delete`...) sont évités par défaut.
+- Aucun formulaire ni lien contenant un mot de passe n'est envoyé : cela pourrait changer ou verrouiller un compte.
+- Les secrets trouvés sont masqués et jamais essayés.
 - Seuls GET, HEAD et OPTIONS sont permis, plus POST avec `--allow-forms`.
 - Débit et nombre total de requêtes sont limités.
 - Le certificat TLS est vérifié, sauf avec `--ignore-ssl`.
@@ -96,6 +108,10 @@ Chaque module a un état : `completed`, `partial`, `not_tested`, `failed` ou `st
 | 1 | Scan incomplet |
 | 2 | Erreur d'utilisation ou de périmètre |
 | 130 | Arrêt demandé |
+
+## Scan connecté
+
+Créez un fichier `auth.toml` (jamais versionné) avec un ou deux comptes de test, puis ajoutez `--auth auth.toml`. Voir [docs/AUTH.md](docs/AUTH.md).
 
 ## Reprendre un scan interrompu
 

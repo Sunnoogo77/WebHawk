@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, urldefrag, urlencode, urljoin, urlsplit, urlunsplit
 
@@ -10,6 +11,9 @@ from bs4 import BeautifulSoup
 from webhawk.client import Client, Response
 
 _NOT_FILLED = {"submit", "button", "image", "reset", "file"}
+# Un paramètre de ce nom touche aux identifiants : changer un mot de passe, se connecter.
+# Le moindre envoi peut verrouiller ou modifier un compte, donc on n'y touche jamais.
+CREDENTIAL_NAME = re.compile(r"pass(word|wd)?|pwd|passphrase|\bpin\b|otp|totp", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -18,6 +22,8 @@ class Form:
     method: str
     fields: tuple[tuple[str, str], ...]
     hidden: frozenset[str] = frozenset()
+    # Contient un champ mot de passe : connexion ou changement d'identifiants.
+    credentials: bool = False
 
 
 @dataclass(frozen=True)
@@ -46,6 +52,7 @@ def parse_forms(page: Response) -> list[Form]:
     for tag in soup.find_all("form"):
         fields, hidden = [], set()
         clicked = False
+        credentials = bool(tag.find("input", attrs={"type": re.compile("^password$", re.I)}))
         for item in tag.find_all(["input", "textarea", "select", "button"]):
             name = item.get("name")
             kind = (item.get("type") or "text").lower() if item.name == "input" else item.name
@@ -74,7 +81,8 @@ def parse_forms(page: Response) -> list[Form]:
             fields.append((name, value))
         action = urldefrag(urljoin(page.url, (tag.get("action") or "").strip()))[0]
         method = (tag.get("method") or "get").strip().upper()
-        forms.append(Form(action, method, tuple(fields), frozenset(hidden)))
+        credentials = credentials or any(CREDENTIAL_NAME.search(name) for name, _ in fields)
+        forms.append(Form(action, method, tuple(fields), frozenset(hidden), credentials))
     return forms
 
 
@@ -99,6 +107,8 @@ def injection_points(page: Response, client: Client) -> list[InjectionPoint]:
         full = f"{url}?{urlencode(params)}" if method == "GET" else url
         if not client.scope.allows_url(full):
             return
+        if any(CREDENTIAL_NAME.search(name) for name, _ in params):
+            return
         for name in names:
             points.setdefault((method, url, name), InjectionPoint(method, url, params, name))
 
@@ -109,6 +119,8 @@ def injection_points(page: Response, client: Client) -> list[InjectionPoint]:
         add("GET", base, params, [name for name, _ in params])
 
     for form in parse_forms(page):
+        if form.credentials:
+            continue
         # Un jeton caché doit rester intact, sinon le serveur rejette la requête.
         names = [name for name, _ in form.fields if name not in form.hidden]
         if form.method == "GET":

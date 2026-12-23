@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from webhawk import __version__
+from webhawk.auth import load_accounts
 from webhawk.client import Client, RequestLog
 from webhawk.finding import SEVERITY_ORDER, Finding
 from webhawk.modules import MODULES
@@ -77,6 +78,12 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument(
         "--ignore-ssl", action="store_true", help="accepter un certificat TLS invalide"
     )
+    scan.add_argument(
+        "--auth",
+        type=Path,
+        metavar="FICHIER",
+        help="comptes de test (cookies, en-têtes) pour un scan connecté ; voir docs/AUTH.md",
+    )
     scan.add_argument("--output", type=Path, default=Path("reports"), metavar="DOSSIER")
     scan.add_argument(
         "--resume",
@@ -124,6 +131,7 @@ def _scan(args: argparse.Namespace) -> int:
     scope = load_scope(args.scope)
     scope.check_url(args.target)
     selected = [m for m in MODULES if args.all or m.name in args.modules]
+    accounts = load_accounts(args.auth) if args.auth else []
 
     print(NOTICE, file=sys.stderr)
     done: dict[str, ModuleResult] = {}
@@ -143,12 +151,14 @@ def _scan(args: argparse.Namespace) -> int:
         allow_forms=args.allow_forms,
         verify_tls=not args.ignore_ssl,
         dry_run=args.dry_run,
+        accounts=accounts,
     )
     if not args.quiet:
         mode = "actif" if args.active else "passif"
         print(
             f"Cible : {redact_url(args.target)} | mode {mode}"
             f"{' | simulation' if args.dry_run else ''}"
+            f"{' | comptes : ' + ', '.join(a.name for a in accounts) if accounts else ''}"
         )
         print(
             f"Autorisation : {scope.reference} | budget : {scope.limits.max_requests} requêtes, "

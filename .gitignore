@@ -173,4 +173,5 @@ cython_debug/
 # WebHawk : les rapports et le périmètre décrivent des cibles réelles, ne jamais les publier
 /reports/
 scope*.toml
+auth*.toml
 *.requests.jsonl
