@@ -83,7 +83,27 @@ Le rapport et le journal de chaque requête sont écrits dans `reports/`.
 
 ## 📸 Exemples réels
 
-Ces captures sont de **vrais scans**, lancés le 23 décembre 2026 sur des applis volontairement vulnérables, en local dans Docker. Rien n'est retouché.
+Ces captures sont de **vrais scans**, lancés le 23 décembre 2026 sur des applis volontairement vulnérables : un site de test public et des applis locales. Les résultats ne sont pas retouchés.
+
+### Un vrai site en ligne, fait pour être testé
+
+[testasp.vulnweb.com](http://testasp.vulnweb.com/Templatize.asp?item=html/about.html) est un forum publié par Acunetix. Ses pages le disent : il est « délibérément vulnérable », pour tester un scanner. Réglages prudents dans `scope.toml` : 300 requêtes maximum, 2 par seconde.
+
+```sh
+webhawk scan "http://testasp.vulnweb.com/Templatize.asp?item=html/about.html" --all --active
+```
+
+<div align="center">
+<img src="docs/img/scan-testasp.png" alt="Scan de testasp.vulnweb.com avec WebHawk" width="820">
+</div>
+
+**Ce qu'il a trouvé** en 71 requêtes et 36 secondes :
+
+- 🔴 Le paramètre `item` permet de lire un fichier du serveur (traversée de chemin). Preuve : `windows/win.ini` est reconnu deux fois, et son contenu n'est pas copié dans le rapport.
+- 🟠 Le cookie de session est lisible par un script (`HttpOnly` absent).
+- 🔵 Des en-têtes de sécurité manquent.
+
+**Ce qu'il n'a pas pu voir** : ce jour-là, l'accueil du forum et la recherche répondaient « erreur 500 ». Les injections SQL annoncées par le site n'ont donc pas été trouvées.
 
 ### OWASP Juice Shop, connecté avec deux comptes
 
@@ -129,7 +149,7 @@ Lisible dans un navigateur, sans connexion à Internet. Chaque constat a sa preu
 <img src="docs/img/rapport-html.png" alt="Rapport HTML de WebHawk" width="820">
 </div>
 
-Toutes les mesures (Juice Shop, DVWA, WebGoat, IA), avec les faux positifs et les limites : [docs/MESURES.md](docs/MESURES.md).
+Toutes les mesures (Juice Shop, DVWA, WebGoat, testasp, IA), avec les faux positifs et les limites : [docs/MESURES.md](docs/MESURES.md).
 
 ## 🧩 22 modules
 

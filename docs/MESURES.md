@@ -1,7 +1,7 @@
 # Mesures de fiabilité
 
 Mesuré le 22 décembre 2026, version 2.0.0a1, sur des applis vulnérables lancées en local dans Docker.
-Aucun site externe. Scripts : `scope-*.toml`, `dvwa.py`, `webgoat.py` et `juice_accounts.py` (hors dépôt).
+Seul site externe, ajouté le 23 décembre : testasp.vulnweb.com, fait pour ces tests. Scripts : `scope-*.toml`, `dvwa.py`, `webgoat.py` et `juice_accounts.py` (hors dépôt).
 
 ## Correction (phase 4)
 
@@ -63,9 +63,21 @@ Connecté avec un compte de test créé pour l'occasion.
 - La spécification OpenAPI de Juice Shop est intégrée dans une page Swagger, pas servie en JSON :
   le module `api` ne la trouve pas.
 
+## testasp.vulnweb.com (site de test public)
+
+Scan du 23 décembre 2026, `--all --active`, 300 requêtes maximum, 2 par seconde, sans formulaire POST.
+Départ : `/Templatize.asp?item=html/about.html`.
+
+- 71 requêtes, 36 secondes, 6 constats, 10 modules testés sur 22.
+- Traversée de chemin confirmée sur `item` : la structure de `windows/win.ini` est reconnue deux fois.
+- Cookie de session sans `HttpOnly` ni `SameSite`, 4 constats d'en-têtes.
+- Manqué : les injections SQL annoncées par le site. `Default.asp` et `Search.asp` répondaient 500,
+  et WebHawk n'envoie jamais le formulaire de connexion.
+- `testphp` et `testhtml5` ne répondaient pas depuis notre machine (503) : aucun scan.
+
 ## Limites de ces mesures
 
-- Petit échantillon : 3 applis, quelques dizaines de points d'entrée.
+- Petit échantillon : 3 applis locales et 1 site de test public, quelques dizaines de points d'entrée.
 - DVWA et WebGoat ont été connectés par un script de mesure, pas par `--auth`.
 - Un faux positif reste possible sur une appli qui affiche une erreur SQL selon le nombre de guillemets
   sans être vulnérable. Cas jamais rencontré ici.
