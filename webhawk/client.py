@@ -104,6 +104,7 @@ class Client:
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
         accounts: tuple[Account, ...] | list[Account] = (),
+        json_endpoints: tuple[str, ...] | list[str] = (),
     ) -> None:
         self.scope = scope
         self.log = log or RequestLog()
@@ -116,6 +117,8 @@ class Client:
         self._next_slot = 0.0
         # Le premier compte est l'identité par défaut ; sans compte, le scan est anonyme.
         self.accounts = tuple(accounts)
+        # Points d'entrée IA ou MCP déclarés par l'utilisateur : seuls à recevoir du JSON en POST.
+        self.json_endpoints = frozenset(json_endpoints)
         # Une session par identité : les cookies reçus par un compte ne passent jamais à un autre.
         self._sessions: dict[str, requests.Session] = {}
         self._session = self._session_for(self.accounts[0] if self.accounts else None)
@@ -137,6 +140,15 @@ class Client:
                     session.cookies.set(name, value)
             self._sessions[key] = session
         return self._sessions[key]
+
+    def post_json(
+        self, url: str, payload: object, headers: Mapping[str, str] | None = None
+    ) -> Response:
+        """POST JSON vers un point d'entrée déclaré (fichier --ai). Sans redirection suivie."""
+        if url not in self.json_endpoints:
+            self._log("blocked_method", "POST", url)
+            raise MethodNotAllowed("POST JSON réservé aux points d'entrée du fichier --ai")
+        return self._send("POST", url, None, self._session, headers, json_body=payload)
 
     def get(self, url: str, **kwargs) -> Response:
         return self.request("GET", url, **kwargs)
@@ -204,14 +216,18 @@ class Client:
         data: list[tuple[str, str]] | None,
         session: requests.Session,
         headers: Mapping[str, str] | None = None,
+        json_body: object = None,
     ) -> Response:
-        if method not in READ_METHODS and not (method == "POST" and self.allow_forms):
+        declared = json_body is not None and url in self.json_endpoints
+        if method not in READ_METHODS and not (method == "POST" and (self.allow_forms or declared)):
             self._log("blocked_method", method, url)
             raise MethodNotAllowed(f"{method} refusé sans --allow-forms")
         # On valide l'URL telle que requests l'enverra réellement, pas sa version brute.
         try:
             prepared = session.prepare_request(
-                requests.Request(method, url, data=data, headers=dict(headers or {}))
+                requests.Request(
+                    method, url, data=data, json=json_body, headers=dict(headers or {})
+                )
             )
         except (requests.RequestException, ValueError) as exc:
             self._log("blocked_scope", method, url, reason="URL invalide")

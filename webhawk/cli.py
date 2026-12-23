@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from webhawk import __version__
+from webhawk.ai import load_ai
 from webhawk.auth import load_accounts
 from webhawk.client import Client, RequestLog
 from webhawk.finding import SEVERITY_ORDER, Finding
@@ -84,6 +85,12 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="FICHIER",
         help="comptes de test (cookies, en-têtes) pour un scan connecté ; voir docs/AUTH.md",
     )
+    scan.add_argument(
+        "--ai",
+        type=Path,
+        metavar="FICHIER",
+        help="cible IA et serveurs MCP à tester ; voir docs/IA.md",
+    )
     scan.add_argument("--output", type=Path, default=Path("reports"), metavar="DOSSIER")
     scan.add_argument(
         "--resume",
@@ -132,6 +139,10 @@ def _scan(args: argparse.Namespace) -> int:
     scope.check_url(args.target)
     selected = [m for m in MODULES if args.all or m.name in args.modules]
     accounts = load_accounts(args.auth) if args.auth else []
+    ai = load_ai(args.ai) if args.ai else None
+    if ai:
+        for url in (ai.url, *ai.mcp):
+            scope.check_url(url)
 
     print(NOTICE, file=sys.stderr)
     done: dict[str, ModuleResult] = {}
@@ -152,6 +163,7 @@ def _scan(args: argparse.Namespace) -> int:
         verify_tls=not args.ignore_ssl,
         dry_run=args.dry_run,
         accounts=accounts,
+        json_endpoints=(ai.url, *ai.mcp) if ai else (),
     )
     if not args.quiet:
         mode = "actif" if args.active else "passif"
@@ -186,6 +198,7 @@ def _scan(args: argparse.Namespace) -> int:
             on_update=update,
             done=done,
             previous=earlier,
+            ai=ai,
         )
     finally:
         signal.signal(signal.SIGTERM, previous)

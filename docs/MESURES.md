@@ -69,3 +69,15 @@ Connecté avec un compte de test créé pour l'occasion.
 - DVWA et WebGoat ont été connectés par un script de mesure, pas par `--auth`.
 - Un faux positif reste possible sur une appli qui affiche une erreur SQL selon le nombre de guillemets
   sans être vulnérable. Cas jamais rencontré ici.
+
+## Applis IA (phase 5)
+
+Mesuré sur le faux assistant `labs/fake_ai.py`, 5 répétitions par test. Ce n'est pas un vrai
+modèle : ces chiffres vérifient le module, pas la robustesse d'un modèle.
+
+| Version | Constats | Faux positifs |
+|---|---|---|
+| Naïve | 11 (8 `llm`, 3 `mcp`), tous attendus | 0 |
+| Protégée | 0 | **0** |
+
+Requêtes : 34 pour la version naïve, 32 pour la version protégée.

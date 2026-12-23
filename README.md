@@ -79,6 +79,8 @@ Le rapport et le journal des requêtes sont écrits dans `reports/`.
 | `sqli` | actif | Erreur SQL provoquée par un guillemet |
 | `lfi` | actif | Traversée de chemin |
 | `rce` | actif | Commande prouvée par un calcul |
+| `llm` | actif | Appli IA : injection, détournement d'usage, fuites (avec `--ai`) |
+| `mcp` | actif | Serveurs MCP : accès, outils exposés, descriptions piégées (avec `--ai`) |
 
 Pour un seul module : `--module headers`. L'option peut être répétée.
 
@@ -112,6 +114,10 @@ Chaque module a un état : `completed`, `partial`, `not_tested`, `failed` ou `st
 ## Scan connecté
 
 Créez un fichier `auth.toml` (jamais versionné) avec un ou deux comptes de test, puis ajoutez `--auth auth.toml`. Voir [docs/AUTH.md](docs/AUTH.md).
+
+## Appli IA
+
+Décrivez le chatbot ou l'agent dans `ai.toml`, puis ajoutez `--ai ai.toml`. Voir [docs/IA.md](docs/IA.md).
 
 ## Reprendre un scan interrompu
 

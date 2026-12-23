@@ -12,6 +12,8 @@ from webhawk.modules.headers import Headers
 from webhawk.modules.idor import Idor
 from webhawk.modules.jwt import Jwt
 from webhawk.modules.lfi import Lfi
+from webhawk.modules.llm import Llm
+from webhawk.modules.mcp import Mcp
 from webhawk.modules.oauth import Oauth
 from webhawk.modules.ports import Ports
 from webhawk.modules.rce import Rce
@@ -44,4 +46,7 @@ MODULES: tuple[type[Module], ...] = (
     Sqli,
     Lfi,
     Rce,
+    # Applis IA : seulement avec le fichier --ai.
+    Llm,
+    Mcp,
 )

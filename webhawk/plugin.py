@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import ClassVar
 
+from webhawk.ai import AiTarget
 from webhawk.client import Client, RequestFailed, Response
 from webhawk.crawler import CrawlResult, crawl
 from webhawk.finding import Confidence, Finding, Severity
@@ -29,6 +30,8 @@ class Context:
     # Explorer le site envoie des lectures supplémentaires : seulement en mode actif.
     explore: bool = False
     max_pages: int = 40
+    # Cible IA décrite par le fichier --ai : modules llm et mcp.
+    ai: AiTarget | None = None
     failures: list[str] = field(default_factory=list)
     _page: Response | None = None
     _points: list[InjectionPoint] | None = None
