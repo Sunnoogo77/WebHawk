@@ -18,15 +18,15 @@ VERSION = re.compile(r"\d+\.\d+")
 
 
 class Banner(Module):
-    name = "banner"                       # identifiant court, utilisé par --module
+    name = "banner"  # identifiant court, utilisé par --module
     summary = "Version du serveur révélée"
-    active = False                        # True si le module envoie des valeurs de test
+    active = False  # True si le module envoie des valeurs de test
 
     def run(self, ctx):
-        page = ctx.page()                 # page de départ, lue une seule fois pour tous
+        page = ctx.page()  # page de départ, lue une seule fois pour tous
         server = page.headers.get("Server", "")
         if not server:
-            raise NotApplicable("aucun en-tête Server")   # rapport : « non testé »
+            raise NotApplicable("aucun en-tête Server")  # rapport : « non testé »
         if VERSION.search(server):
             yield self.finding(
                 "version-disclosed",
