@@ -56,6 +56,7 @@ def run_scan(
     *,
     active: bool = False,
     on_update: Callable[[ScanResult], None] = lambda result: None,
+    on_start: Callable[[str], None] = lambda name: None,
     done: dict[str, ModuleResult] | None = None,
     previous: Iterable[Finding] = (),
     ai: AiTarget | None = None,
@@ -84,6 +85,7 @@ def run_scan(
             outcome.status, outcome.detail = Status.NOT_TESTED, "module actif : ajouter --active"
             continue
         client.module = cls.name
+        on_start(cls.name)
         before, ctx.failures = client.used, []
         try:
             for finding in cls().run(ctx):

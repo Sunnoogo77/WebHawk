@@ -15,13 +15,14 @@ from webhawk import __version__
 from webhawk.ai import load_ai
 from webhawk.auth import load_accounts
 from webhawk.client import Client, RequestLog
-from webhawk.finding import SEVERITY_ORDER, Finding
+from webhawk.finding import Finding
 from webhawk.formats import FORMATS, pdf_available, write_extra
 from webhawk.modules import MODULES
 from webhawk.redact import redact_text, redact_url
 from webhawk.report import build_report, write_report
 from webhawk.runner import ModuleResult, ScanResult, Status, run_scan
 from webhawk.scope import TEMPLATE, HostRule, OutOfScope, ScopeError, load_scope
+from webhawk.ui import ScanView
 
 EXIT_OK, EXIT_INCOMPLETE, EXIT_USAGE, EXIT_INTERRUPTED = 0, 1, 2, 130
 
@@ -29,13 +30,6 @@ NOTICE = (
     "WebHawk est réservé aux audits autorisés par écrit. Vous assumez l'entière "
     "responsabilité de son utilisation (voir DISCLAIMER.md)."
 )
-LABELS = {
-    Status.COMPLETED: "testé",
-    Status.PARTIAL: "partiel",
-    Status.NOT_TESTED: "non testé",
-    Status.FAILED: "échec",
-    Status.STOPPED: "arrêté",
-}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -118,10 +112,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "init":
             return _init(args)
         if args.command == "modules":
-            for module in MODULES:
-                print(
-                    f"{module.name:8} {'actif' if module.active else 'passif':7} {module.summary}"
-                )
+            ScanView().module_list(MODULES)
             return EXIT_OK
         return _scan(args)
     except (ScopeError, OutOfScope, OSError) as exc:
@@ -176,17 +167,33 @@ def _scan(args: argparse.Namespace) -> int:
         accounts=accounts,
         json_endpoints=(ai.url, *ai.mcp) if ai else (),
     )
-    if not args.quiet:
-        mode = "actif" if args.active else "passif"
-        print(
-            f"Cible : {redact_url(args.target)} | mode {mode}"
-            f"{' | simulation' if args.dry_run else ''}"
-            f"{' | comptes : ' + ', '.join(a.name for a in accounts) if accounts else ''}"
+    view = ScanView(quiet=args.quiet)
+    mode = "actif" if args.active else "passif"
+    if args.allow_forms:
+        mode += " · formulaires POST autorisés"
+    rows = [
+        ("cible", redact_url(args.target)),
+        ("mode", mode + (" · simulation, rien n'est envoyé" if args.dry_run else "")),
+        (
+            "autorisation",
+            f"{scope.reference} · {scope.authorized_by} · jusqu'au {scope.valid_until.isoformat()}",
+        ),
+        (
+            "limites",
+            f"{scope.limits.max_requests} requêtes · "
+            f"{scope.limits.requests_per_second:g} par seconde",
+        ),
+    ]
+    if accounts:
+        rows.append(("comptes", ", ".join(a.name for a in accounts)))
+    if ai:
+        rows.append(
+            (
+                "cible IA",
+                redact_url(ai.url) + (f" · {len(ai.mcp)} serveur(s) MCP" if ai.mcp else ""),
+            )
         )
-        print(
-            f"Autorisation : {scope.reference} | budget : {scope.limits.max_requests} requêtes, "
-            f"{scope.limits.requests_per_second:g}/s"
-        )
+    view.banner(rows, len(selected))
 
     shown = 0
 
@@ -194,9 +201,10 @@ def _scan(args: argparse.Namespace) -> int:
         nonlocal shown
         write_report(report_path, build_report(result, client))
         for module in result.modules[shown:]:
-            if not args.quiet:
-                detail = f" : {module.detail}" if module.detail else ""
-                print(f"  [{LABELS[module.status]}] {module.name}{detail}")
+            found = sum(f.module == module.name for f in result.findings)
+            view.module_done(
+                module.name, module.status.value, module.detail, found, module.requests
+            )
         shown = len(result.modules)
 
     previous = signal.signal(signal.SIGTERM, signal.default_int_handler)
@@ -207,6 +215,7 @@ def _scan(args: argparse.Namespace) -> int:
             selected,
             active=args.active,
             on_update=update,
+            on_start=view.module_started,
             done=done,
             previous=earlier,
             ai=ai,
@@ -215,32 +224,21 @@ def _scan(args: argparse.Namespace) -> int:
         signal.signal(signal.SIGTERM, previous)
         client.close()
 
-    _summary(result, client, report_path, log_path)
     extra = tuple(f for f in formats if f != "json")
     if "pdf" in extra and not pdf_available():
         extra = tuple(f for f in extra if f != "pdf")
         print("PDF non produit : installer « pip install webhawk[pdf] ».", file=sys.stderr)
-    for path in write_extra(build_report(result, client), report_path, extra):
-        print(f"Rapport : {path}")
+    report = build_report(result, client)
+    files = [report_path, *write_extra(report, report_path, extra), log_path]
+    view.summary(
+        report["findings"],
+        report["modules"],
+        client.log.counts["sent"] + client.log.counts["failed"],
+        [str(path) for path in files],
+    )
     if result.interrupted:
         return EXIT_INTERRUPTED
     return EXIT_INCOMPLETE if result.incomplete else EXIT_OK
-
-
-def _summary(result: ScanResult, client: Client, report_path: Path, log_path: Path) -> None:
-    print("\nConstats :")
-    for severity in reversed(SEVERITY_ORDER):
-        for finding in (f for f in result.findings if f.severity == severity):
-            data = finding.to_dict()
-            where = data["url"] + (f" (paramètre {finding.parameter})" if finding.parameter else "")
-            print(f"  [{severity}/{finding.confidence}] {finding.title}\n      {where}")
-    if not result.findings:
-        print("  Aucun constat. Cela ne veut pas dire que l'application est sécurisée.")
-    skipped = [m.name for m in result.modules if m.status != Status.COMPLETED]
-    if skipped:
-        print("Non testé ou incomplet : " + ", ".join(skipped))
-    print(f"Requêtes envoyées : {client.log.counts['sent'] + client.log.counts['failed']}")
-    print(f"Rapport : {report_path}\nJournal : {log_path}")
 
 
 def _load_resume(
