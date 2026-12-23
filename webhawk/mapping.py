@@ -6,6 +6,8 @@ WebHawk, lui, ne fait que la détecter.
 
 from __future__ import annotations
 
+import shlex
+
 ATTACK = "MITRE ATT&CK"
 ATLAS = "MITRE ATLAS"
 
@@ -53,11 +55,15 @@ def techniques(module: str, rule: str) -> list[dict[str, str]]:
 
 
 def retest_command(target: str, module: str) -> str:
-    """Commande pour vérifier une correction : le même module, sur la même cible."""
+    """Commande pour vérifier une correction : le même module, sur la même cible.
+
+    L'adresse est échappée pour le shell (sh, bash, zsh) : la commande est faite pour être
+    relancée telle quelle, et l'adresse peut contenir « ? », « & » ou un texte hostile.
+    """
     extra = {
         "tenant": " --auth auth.toml",
         "jwt": " --auth auth.toml",
         "llm": " --ai ai.toml",
         "mcp": " --ai ai.toml",
     }.get(module, "")
-    return f"webhawk scan {target} --module {module} --active{extra}"
+    return f"webhawk scan {shlex.quote(target)} --module {module} --active{extra}"

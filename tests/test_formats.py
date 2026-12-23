@@ -1,11 +1,12 @@
 import json
 import stat
+import subprocess
 
 import pytest
 
 from webhawk.cli import main
 from webhawk.formats import to_html, to_sarif, write_extra
-from webhawk.mapping import techniques
+from webhawk.mapping import retest_command, techniques
 
 EVIL = '<script>alert(1)</script>"><img src=x>'
 
@@ -123,3 +124,27 @@ def test_cli_json_only_and_unknown_format(serve, tmp_path, scope_file):
 )
 def test_mapping(module, rule, expected):
     assert expected in {t["id"] for t in techniques(module, rule)}
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "http://127.0.0.1:1/",
+        "http://127.0.0.1:1/page.asp?item=a.html&id=2",
+        "http://127.0.0.1:1/?q=$(echo PIRATE)",
+        "http://127.0.0.1:1/?q=`echo PIRATE`;echo PIRATE|cat",
+        "http://127.0.0.1:1/?q='; echo PIRATE; '",
+    ],
+)
+def test_retest_command_survives_a_real_shell(target):
+    command = retest_command(target, "lfi")
+    # « webhawk » est remplacé par une fonction qui affiche les arguments reçus.
+    script = "webhawk() { printf '%s\\n' \"$@\"; }\n" + command
+    done = subprocess.run(["sh", "-c", script], capture_output=True, text=True, check=True)
+    assert done.stdout.splitlines() == ["scan", target, "--module", "lfi", "--active"]
+    assert done.stderr == ""
+
+
+def test_retest_command_stays_plain_for_a_simple_url():
+    expected = "webhawk scan http://127.0.0.1:1/ --module xss --active"
+    assert retest_command("http://127.0.0.1:1/", "xss") == expected
