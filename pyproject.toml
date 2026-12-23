@@ -13,6 +13,7 @@ dynamic = ["version"]
 dependencies = [
     "requests>=2.32,<3",
     "beautifulsoup4>=4.12,<5",
+    "rich>=13.7,<16",
 ]
 
 [project.optional-dependencies]

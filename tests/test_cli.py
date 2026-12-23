@@ -30,7 +30,7 @@ def test_passive_scan(serve, tmp_path, scope_file, capsys):
     assert len(server.requests) == 1
     captured = capsys.readouterr()
     assert "responsabilité" in captured.err
-    assert "[non testé] sqli" in captured.out
+    assert any("sqli" in line and "non testé" in line for line in captured.out.splitlines())
 
 
 def test_dry_run(serve, tmp_path, scope_file):

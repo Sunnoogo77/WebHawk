@@ -34,10 +34,10 @@ def jwt(payload, alg="HS256"):
 
 
 def test_cookies_vulnerable(serve, scan):
-    server = serve(page(headers={"Set-Cookie": "session=abc; Path=/"}))
+    server = serve(page(headers={"Set-Cookie": "session=valeur-secrete-xyz; Path=/"}))
     (found,) = scan(server, Cookies, active=False).findings
     assert found.parameter == "session" and "HttpOnly" in found.evidence
-    assert "abc" not in json.dumps(found.to_dict())
+    assert "valeur-secrete-xyz" not in json.dumps(found.to_dict())
 
 
 def test_cookies_healthy(serve, scan):
