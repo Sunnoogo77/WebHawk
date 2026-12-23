@@ -1,0 +1,28 @@
+name: Bug
+description: WebHawk ne fait pas ce qu'il devrait
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Une faille de WebHawk lui-même ? Passez par le signalement privé (voir SECURITY.md)."
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Résultat de `webhawk --version`
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Commande lancée
+      description: Retirez l'URL réelle et tout secret.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Ce qui s'est passé, et ce qui était attendu
+    validations:
+      required: true

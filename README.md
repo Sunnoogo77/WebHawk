@@ -2,11 +2,13 @@
 
 ![WebHawk](img/WebHawk_Interface.png)
 
-WebHawk évalue la sécurité d'une application web en ligne de commande, sans action destructive. Il produit un rapport JSON.
+WebHawk évalue la sécurité d'une application web, d'une API, d'un SaaS ou d'une appli IA, en ligne de commande et sans action destructive. Il détecte et prouve avec l'impact minimal : jamais d'exploitation, de suppression, de persistance ni d'exfiltration.
+
+Il produit un rapport JSON, SARIF, HTML et PDF. Chaque constat donne sa preuve, sa correction, ses références (CWE, OWASP, MITRE ATT&CK ou ATLAS) et la commande pour re-tester après correction. Un humain ou un agent peut donc corriger puis relancer en boucle.
 
 > **Audits autorisés uniquement.** Vous devez posséder la cible ou avoir l'accord écrit de son propriétaire. Vous êtes seul responsable de l'usage de l'outil. Lisez [DISCLAIMER.md](DISCLAIMER.md).
 
-**État : version alpha.** La sûreté est en place, mais la détection est encore limitée : WebHawk n'examine que la page de départ. Voir le [plan](docs/AUDIT.md#7-plan).
+**État : version alpha.** 22 modules, mesurés sur Juice Shop, DVWA, WebGoat et un faux assistant IA : voir [docs/MESURES.md](docs/MESURES.md). Les limites connues y sont listées.
 
 ## Installation
 
@@ -102,6 +104,18 @@ Le masquage repose sur des formats connus : relisez un rapport avant de le parta
 
 ## Lire le résultat
 
+À chaque scan, `reports/` reçoit le même rapport en plusieurs formats :
+
+| Fichier | Pour qui |
+|---|---|
+| `.json` | Un agent ou un script : constats, preuves, corrections, commande de re-test |
+| `.sarif` | GitHub code scanning et les outils de CI |
+| `.html` | Lecture dans un navigateur, sans connexion à Internet |
+| `.pdf` | Envoi au client ou archivage (`pip install ".[pdf]"`) |
+| `.requests.jsonl` | Journal de chaque requête envoyée |
+
+Pour choisir : `--report json,html`.
+
 Chaque module a un état : `completed`, `partial`, `not_tested`, `failed` ou `stopped`. **`not_tested` ne veut jamais dire « sain ».**
 
 | Code de sortie | Sens |
@@ -142,15 +156,11 @@ docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" webhawk scan http
 
 `scope.toml` doit se trouver dans le dossier courant. Les rapports y sont écrits aussi.
 
-## Développement
+## Contribuer
 
-```sh
-pip install -e ".[dev]"
-pytest
-ruff check .
-```
-
-Les tests n'utilisent que des serveurs locaux.
+- [CONTRIBUTING.md](CONTRIBUTING.md) : installer, tester, proposer une modification.
+- [docs/MODULE.md](docs/MODULE.md) : écrire un module.
+- [SECURITY.md](SECURITY.md) : signaler une faille de WebHawk lui-même.
 
 ## Licence
 

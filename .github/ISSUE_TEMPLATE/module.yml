@@ -1,0 +1,25 @@
+name: Nouveau module
+description: Proposer un nouveau test de sécurité
+labels: [module]
+body:
+  - type: textarea
+    id: weakness
+    attributes:
+      label: La faiblesse détectée
+      description: Avec sa référence (CWE, OWASP) si possible.
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: Comment la prouver sans dégât
+      description: Quelle requête, quel signal, comment éviter un faux positif.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Engagement
+      options:
+        - label: Le test ne modifie, ne supprime et n'extrait aucune donnée.
+          required: true

@@ -16,6 +16,7 @@ from webhawk.ai import load_ai
 from webhawk.auth import load_accounts
 from webhawk.client import Client, RequestLog
 from webhawk.finding import SEVERITY_ORDER, Finding
+from webhawk.formats import FORMATS, pdf_available, write_extra
 from webhawk.modules import MODULES
 from webhawk.redact import redact_text, redact_url
 from webhawk.report import build_report, write_report
@@ -93,6 +94,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scan.add_argument("--output", type=Path, default=Path("reports"), metavar="DOSSIER")
     scan.add_argument(
+        "--report",
+        default="json,sarif,html,pdf",
+        metavar="FORMATS",
+        help="formats séparés par des virgules : json, sarif, html, pdf (défaut : tous)",
+    )
+    scan.add_argument(
         "--resume",
         type=Path,
         metavar="RAPPORT",
@@ -135,6 +142,10 @@ def _init(args: argparse.Namespace) -> int:
 def _scan(args: argparse.Namespace) -> int:
     if args.allow_forms and not args.active:
         raise ScopeError("--allow-forms exige aussi --active")
+    formats = tuple(f.strip().lower() for f in args.report.split(",") if f.strip())
+    unknown = set(formats) - set(FORMATS)
+    if unknown:
+        raise ScopeError(f"Format de rapport inconnu : {', '.join(sorted(unknown))}")
     scope = load_scope(args.scope)
     scope.check_url(args.target)
     selected = [m for m in MODULES if args.all or m.name in args.modules]
@@ -205,6 +216,12 @@ def _scan(args: argparse.Namespace) -> int:
         client.close()
 
     _summary(result, client, report_path, log_path)
+    extra = tuple(f for f in formats if f != "json")
+    if "pdf" in extra and not pdf_available():
+        extra = tuple(f for f in extra if f != "pdf")
+        print("PDF non produit : installer « pip install webhawk[pdf] ».", file=sys.stderr)
+    for path in write_extra(build_report(result, client), report_path, extra):
+        print(f"Rapport : {path}")
     if result.interrupted:
         return EXIT_INTERRUPTED
     return EXIT_INCOMPLETE if result.incomplete else EXIT_OK

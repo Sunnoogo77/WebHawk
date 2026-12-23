@@ -9,6 +9,7 @@ from pathlib import Path
 from webhawk import __version__
 from webhawk.client import Client
 from webhawk.finding import SEVERITY_ORDER
+from webhawk.mapping import retest_command, techniques
 from webhawk.redact import redact_url
 from webhawk.runner import ScanResult
 
@@ -24,7 +25,7 @@ def build_report(result: ScanResult, client: Client) -> dict:
         result.findings, key=lambda f: (-SEVERITY_ORDER.index(f.severity), f.module, f.id)
     )
     return {
-        "schema": 1,
+        "schema": 2,
         "tool": {"name": "WebHawk", "version": __version__},
         "notice": NOTICE,
         "target": redact_url(result.target),
@@ -49,7 +50,14 @@ def build_report(result: ScanResult, client: Client) -> dict:
             {"name": m.name, "status": m.status.value, "detail": m.detail, "requests": m.requests}
             for m in result.modules
         ],
-        "findings": [finding.to_dict() for finding in findings],
+        "findings": [
+            finding.to_dict()
+            | {
+                "attack": techniques(finding.module, finding.rule),
+                "retest": retest_command(redact_url(result.target), finding.module),
+            }
+            for finding in findings
+        ],
     }
 
 
